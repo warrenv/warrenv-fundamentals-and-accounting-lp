@@ -1,10 +1,12 @@
 use std::collections::HashMap;
 
-
 /// An application-specific error type
 #[derive(Debug)]
 enum AccountingError {
     // Add variants here for account not found, account underfunded and account overfunded
+    AccountNotFound(String),
+    AccountUnderFunded(String, u64),
+    AccountOverFunded(String, u64),
 }
 
 /// A transaction type. Transactions should be able to rebuild a ledger's state
@@ -12,20 +14,22 @@ enum AccountingError {
 #[derive(Debug)]
 pub enum Tx {
     // Add variants for storing withdraw/deposit transactions
+    Deposit { account: String, amount: u64 },
+    Withdraw { account: String, amount: u64 },
 }
 
 /// A type for managing accounts and their current currency balance
 #[derive(Debug)]
 struct Accounts {
     // Add a property `accounts` here
+    accounts: HashMap<String, u64>,
 }
 
 impl Accounts {
-
     /// Returns an empty instance of the [`Accounts`] type
     pub fn new() -> Self {
         Accounts {
-            accounts: Default::default()
+            accounts: Default::default(),
         }
     }
 
@@ -62,7 +66,26 @@ impl Accounts {
     /// # Errors
     /// Attempted overflow
     pub fn withdraw(&mut self, signer: &str, amount: u64) -> Result<Tx, AccountingError> {
-        todo!();
+        //todo!();
+        if let Some(account) = self.accounts.get_mut(signer) {
+            (*account)
+                .checked_sub(amount)
+                .and_then(|r| {
+                    *account = r;
+                    Some(r)
+                })
+                .ok_or(AccountingError::AccountUnderFunded(
+                    signer.to_string(),
+                    amount,
+                ))
+                // Using map() here is an easy way to only manipulate the non-error result
+                .map(|_| Tx::Withdraw {
+                    account: signer.to_string(),
+                    amount,
+                })
+        } else {
+            Err(AccountingError::AccountNotFound(signer.to_string()))
+        }
     }
 
     /// Withdraws the amount from the sender account and deposits it in the recipient account.
@@ -75,7 +98,21 @@ impl Accounts {
         recipient: &str,
         amount: u64,
     ) -> Result<(Tx, Tx), AccountingError> {
-       todo!();
+        //todo!();
+        let sender_acct = match self.accounts.get(sender) {
+            Some(x) => x,
+            None => return Err(AccountingError::AccountNotFound(sender.to_string())),
+        };
+
+        let recipient_acct = match self.accounts.get(recipient) {
+            Some(x) => x,
+            None => return Err(AccountingError::AccountNotFound(recipient.to_string())),
+        };
+
+        Ok((
+            self.withdraw(sender, amount)?,
+            self.deposit(recipient, amount)?,
+        ))
     }
 }
 
