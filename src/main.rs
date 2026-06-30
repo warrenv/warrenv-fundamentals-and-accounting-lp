@@ -1,146 +1,16 @@
-use std::collections::HashMap;
+use crate::accounts::Accounts;
+use crate::application_error::ApplicationError;
 use std::io::{self, Write};
 
-use crate::AccountingError::AccountUnderFunded;
-//use std::os::raw;
-
-/// An application-specific error type
-#[derive(Debug)]
-enum AccountingError {
-    // Add variants here for account not found, account underfunded and account overfunded
-    AccountNotFound(String),
-    AccountUnderFunded(String, u64),
-    AccountOverFunded(String, u64),
-}
-
-/// A transaction type. Transactions should be able to rebuild a ledger's state
-/// when they are applied in the same sequence to an empty state.
-#[derive(Debug)]
-pub enum Tx {
-    // Add variants for storing withdraw/deposit transactions
-    Deposit { account: String, amount: u64 },
-    Withdraw { account: String, amount: u64 },
-}
-
-/// A type for managing accounts and their current currency balance
-#[derive(Debug)]
-struct Accounts {
-    // Add a property `accounts` here
-    accounts: HashMap<String, u64>,
-}
-
-impl Accounts {
-    /// Returns an empty instance of the [`Accounts`] type
-    pub fn new() -> Self {
-        Accounts {
-            accounts: Default::default(),
-        }
-    }
-
-    /// Either deposits the `amount` provided into the `signer` account or adds the amount to the existing account.
-    /// # Errors
-    /// Attempted overflow
-    pub fn deposit(&mut self, signer: &str, amount: u64) -> Result<Tx, AccountingError> {
-        if let Some(account) = self.accounts.get_mut(signer) {
-            (*account)
-                .checked_add(amount)
-                .and_then(|r| {
-                    *account = r;
-                    Some(r)
-                })
-                .ok_or(AccountingError::AccountOverFunded(
-                    signer.to_string(),
-                    amount,
-                ))
-                // Using map() here is an easy way to only manipulate the non-error result
-                .map(|_| Tx::Deposit {
-                    account: signer.to_string(),
-                    amount,
-                })
-        } else {
-            self.accounts.insert(signer.to_string(), amount);
-            Ok(Tx::Deposit {
-                account: signer.to_string(),
-                amount,
-            })
-        }
-    }
-
-    /// Withdraws the `amount` from the `signer` account.
-    /// # Errors
-    /// Attempted overflow
-    pub fn withdraw(&mut self, signer: &str, amount: u64) -> Result<Tx, AccountingError> {
-        //todo!();
-        if let Some(account) = self.accounts.get_mut(signer) {
-            (*account)
-                .checked_sub(amount)
-                .and_then(|r| {
-                    *account = r;
-                    Some(r)
-                })
-                .ok_or(AccountingError::AccountUnderFunded(
-                    signer.to_string(),
-                    amount,
-                ))
-                // Using map() here is an easy way to only manipulate the non-error result
-                .map(|_| Tx::Withdraw {
-                    account: signer.to_string(),
-                    amount,
-                })
-        } else {
-            Err(AccountingError::AccountNotFound(signer.to_string()))
-        }
-    }
-
-    /// Withdraws the amount from the sender account and deposits it in the recipient account.
-    ///
-    /// # Errors
-    /// The account doesn't exist
-    pub fn send(
-        &mut self,
-        sender: &str,
-        recipient: &str,
-        amount: u64,
-    ) -> Result<(Tx, Tx), AccountingError> {
-        //todo!();
-        let sender_acct = match self.accounts.get(sender) {
-            Some(x) => x,
-            None => return Err(AccountingError::AccountNotFound(sender.to_string())),
-        };
-
-        let recipient_acct = match self.accounts.get(recipient) {
-            Some(x) => x,
-            None => return Err(AccountingError::AccountNotFound(recipient.to_string())),
-        };
-
-        // is this really needed? Won't the self.withdraw handle it?
-        if !self
-            .accounts
-            .get(sender)
-            .map(|amt| *amt >= amount)
-            .unwrap_or(false)
-        {
-            return Err(AccountingError::AccountUnderFunded(
-                sender.to_string(),
-                self.accounts.get(sender).map(|amt| *amt).unwrap(),
-            ));
-        }
-
-        let tx_withdraw = self.withdraw(sender, amount)?;
-        self.deposit(recipient, amount)
-            .map_err(|e| {
-                self.deposit(sender, amount).unwrap();
-                e
-            })
-            .map(|tx_deposit| (tx_withdraw, tx_deposit))
-    }
-}
+mod accounts;
+mod application_error;
+mod tx;
 
 fn read_from_stdin(label: &str) -> String {
     let mut buffer = String::new();
 
     let mut stdout = io::stdout();
-    stdout.write_all(label.as_bytes());
+    let _ = stdout.write_all(label.as_bytes());
     stdout.flush().unwrap();
 
     io::stdin().read_line(&mut buffer).unwrap();
@@ -195,9 +65,6 @@ fn main() {
             "quit" => break,
 
             "deposit" => {
-                let mut name: String = String::new();
-                let mut amount = 0;
-
                 let name = read_name("Name: ");
                 let amount = read_amount();
 
@@ -213,9 +80,6 @@ fn main() {
             }
 
             "withdraw" => {
-                let mut name: String = String::new();
-                let mut amount = 0;
-
                 let name = read_name("Name: ");
                 let amount = read_amount();
 
