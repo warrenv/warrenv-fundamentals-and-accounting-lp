@@ -186,14 +186,13 @@ fn read_amount() -> u64 {
 
 fn main() {
     let mut ledger = Accounts::new();
-    let mut quit = false;
 
-    while !quit {
+    loop {
         let raw_input = read_from_stdin("\nAction: ");
         let input = raw_input.trim();
 
         match input {
-            "quit" => quit = true,
+            "quit" => break,
 
             "deposit" => {
                 let mut name: String = String::new();
@@ -232,10 +231,6 @@ fn main() {
             }
 
             "send" => {
-                //let mut sender: String = String::new();
-                //let mut receiver: String = String::new();
-                //let mut amount = 0;
-
                 let sender = read_name("Sender Name: ");
                 let receiver = read_name("Receiver Name: ");
                 let amount = read_amount();
