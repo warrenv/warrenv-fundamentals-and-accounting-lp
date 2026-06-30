@@ -3,7 +3,7 @@ use crate::ApplicationError;
 use std::collections::HashMap;
 
 /// A type for managing accounts and their current currency balance
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct Accounts {
     // Add a property `accounts` here
     accounts: HashMap<String, u64>,
@@ -113,5 +113,105 @@ impl Accounts {
                 e
             })
             .map(|tx_deposit| (tx_withdraw, tx_deposit))
+    }
+}
+
+#[cfg(test)]
+mod test {
+    use super::*;
+    use crate::tx::Tx::{Deposit, Withdraw};
+
+    #[test]
+    fn test_accounts_deposit_successful() {
+        let expected = Ok(Deposit {
+            account: "bob".to_string(),
+            amount: 100,
+        });
+        let mut ledger = Accounts::new();
+
+        let actual = ledger.deposit("bob", 100);
+
+        assert_eq!(actual, expected);
+    }
+
+    #[test]
+    fn test_accounts_withdraw_successful() {
+        let expected = Ok(Withdraw {
+            account: "bob".to_string(),
+            amount: 10,
+        });
+        let mut ledger = Accounts::new();
+
+        ledger.deposit("bob", 100).unwrap();
+        let actual = ledger.withdraw("bob", 10);
+
+        assert_eq!(actual, expected);
+    }
+
+    #[test]
+    fn test_accounts_send_successful() {
+        let expected = Ok((
+            Withdraw {
+                account: "alice".to_string(),
+                amount: 10,
+            },
+            Deposit {
+                account: "bob".to_string(),
+                amount: 10,
+            },
+        ));
+
+        let mut ledger = Accounts::new();
+
+        ledger.deposit("bob", 100).unwrap();
+        ledger.deposit("alice", 200).unwrap();
+        let actual = ledger.send("alice", "bob", 10);
+
+        assert_eq!(actual, expected);
+    }
+
+    #[test]
+    fn test_accounts_withdraw_unknown_user() {
+        let expected = Err(ApplicationError::AccountNotFound("bob".to_string()));
+        let mut ledger = Accounts::new();
+
+        //ledger.deposit("bob", 100).unwrap();
+        let actual = ledger.withdraw("bob", 200);
+
+        assert_eq!(actual, expected);
+    }
+
+    #[test]
+    fn test_accounts_withdraw_underfunded() {
+        let expected = Err(ApplicationError::AccountUnderFunded("bob".to_string(), 101));
+        let mut ledger = Accounts::new();
+
+        ledger.deposit("bob", 100).unwrap();
+        let actual = ledger.withdraw("bob", 101);
+
+        assert_eq!(actual, expected);
+    }
+
+    #[test]
+    fn test_accounts_deposit_overfunded() {
+        let expected = Err(ApplicationError::AccountOverFunded("bob".to_string(), 1));
+        let mut ledger = Accounts::new();
+
+        ledger.deposit("bob", u64::MAX).unwrap();
+        let actual = ledger.deposit("bob", 1);
+
+        assert_eq!(actual, expected);
+    }
+
+    #[test]
+    fn test_accounts_send_overfunded() {
+        let expected = Err(ApplicationError::AccountOverFunded("bob".to_string(), 1));
+        let mut ledger = Accounts::new();
+
+        ledger.deposit("bob", u64::MAX).unwrap();
+        ledger.deposit("alice", 100).unwrap();
+        let actual = ledger.send("alice", "bob", 1);
+
+        assert_eq!(actual, expected);
     }
 }

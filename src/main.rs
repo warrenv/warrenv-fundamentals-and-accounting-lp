@@ -1,9 +1,9 @@
 use crate::accounts::Accounts;
-use crate::application_error::ApplicationError;
+use crate::error::ApplicationError;
 use std::io::{self, Write};
 
 mod accounts;
-mod application_error;
+mod error;
 mod tx;
 
 fn read_from_stdin(label: &str) -> String {
